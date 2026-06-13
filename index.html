@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>墨香英文單字大冒險</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        parchment: '#F6F1E5',
+                        cinnabar: '#C9372E',
+                        jade: '#4A7A59',
+                        ink: '#1C1C1C',
+                    },
+                    fontFamily: {
+                        classical: ['"Noto Serif TC"', 'serif'],
+                        modern: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #F6F1E5; overflow-x: hidden; }
+        .font-classical { font-family: 'Noto Serif TC', serif; }
+        
+        /* 自定義按鈕樣式 */
+        .btn-classical {
+            background-color: white; border: 2px solid #1C1C1C; color: #1C1C1C;
+            box-shadow: 4px 4px 0px #1C1C1C; transition: all 0.1s ease;
+        }
+        .btn-classical:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0px #1C1C1C; }
+        .btn-classical:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0px #1C1C1C; }
+        
+        .btn-classical-red {
+            background-color: #C9372E; border: 2px solid #1C1C1C; color: white;
+            box-shadow: 4px 4px 0px #1C1C1C; transition: all 0.1s ease;
+        }
+        .btn-classical-red:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0px #1C1C1C; }
+        .btn-classical-red:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0px #1C1C1C; }
+
+        .wood-tile {
+            background: linear-gradient(135deg, #eaddc5, #d4c2a5);
+            border: 2px solid #8b7355; box-shadow: 2px 2px 4px rgba(0,0,0,0.2), inset 1px 1px 2px rgba(255,255,255,0.5);
+            border-radius: 8px;
+        }
+
+        /* 動畫特效 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-5px); }
+            40%, 80% { transform: translateX(5px); }
+        }
+        .animate-shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+        
+        @keyframes urgentPulse {
+            0% { box-shadow: inset 0 0 0 0 rgba(201, 55, 46, 0); }
+            50% { box-shadow: inset 0 0 20px 5px rgba(201, 55, 46, 0.4); }
+            100% { box-shadow: inset 0 0 0 0 rgba(201, 55, 46, 0); }
+        }
+        .urgent-pulse { animation: urgentPulse 1s infinite; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-stone-900 selection:bg-cinnabar selection:text-white">
+
+    <!-- 遊戲開始畫面 -->
+    <div id="screen-start" class="flex-grow flex flex-col items-center justify-center p-6 text-center">
+        <div class="mb-8 relative">
+            <div class="absolute -inset-4 border-2 border-cinnabar/30 rounded-full blur-sm"></div>
+            <h1 class="text-4xl md:text-6xl font-black font-classical text-stone-900 tracking-wider relative z-10">
+                墨香<span class="text-cinnabar">英文單字</span>大冒險
+            </h1>
+            <p class="mt-4 text-stone-600 font-classical tracking-widest">—— 語境應用極速版 ——</p>
+        </div>
+        <div class="max-w-md bg-white border border-stone-300 p-6 rounded-xl shadow-lg mb-8 text-left">
+            <h3 class="font-bold text-lg mb-2 text-stone-800">📜 挑戰規則：</h3>
+            <ul class="text-sm text-stone-600 space-y-2 list-disc list-inside">
+                <li>共有 6 大關卡，考驗拼字、填空、情境辨析與反應。</li>
+                <li>每一題都有嚴格的時間限制，超時將扣除氣血與積分。</li>
+                <li>擁有 <span class="text-red-500">5 點氣血</span>，答錯或超時扣 1 點。</li>
+                <li>氣血歸零即挑戰失敗，請謹慎作答！</li>
+            </ul>
+        </div>
+        <button onclick="startGame()" class="btn-classical-red text-xl py-3 px-12 rounded-full font-black tracking-widest font-classical">
+            開始挑戰
+        </button>
+    </div>
+
+    <!-- 遊戲進行畫面 -->
+    <div id="screen-game" class="hidden flex-grow flex flex-col max-w-4xl w-full mx-auto p-4 relative">
+        <!-- 頂部資訊列 -->
+        <div class="flex justify-between items-center bg-white border border-stone-300 p-3 rounded-xl shadow-sm mb-4 relative">
+            <div class="flex flex-col items-start">
+                <span class="text-[10px] text-stone-400 font-bold tracking-wider">氣血</span>
+                <div id="health-hearts" class="text-sm tracking-widest">❤️❤️❤️❤️❤️</div>
+            </div>
+            <div class="absolute left-1/2 -translate-x-1/2 flex flex-col items-center">
+                <span class="text-[10px] text-stone-400 font-bold tracking-wider">積分</span>
+                <div class="relative">
+                    <span id="game-score" class="text-2xl font-black font-mono text-stone-800">0</span>
+                    <span id="score-effect" class="absolute -top-4 left-1/2 -translate-x-1/2 text-xs font-black pointer-events-none opacity-0"></span>
+                </div>
+            </div>
+            <div class="flex flex-col items-end">
+                <span class="text-[10px] text-stone-400 font-bold tracking-wider">耗時</span>
+                <span id="game-timer" class="text-lg font-bold font-mono text-stone-600">00:00</span>
+            </div>
+        </div>
+
+        <!-- 關卡進度與標題 -->
+        <div id="game-panel" class="flex-grow flex flex-col bg-white border-2 border-stone-800 rounded-2xl p-6 shadow-[8px_8px_0px_#1c1c1c] relative z-10">
+            <div class="flex justify-between items-center mb-2">
+                <span class="bg-stone-800 text-parchment text-xs font-bold px-3 py-1 rounded-full tracking-widest font-classical">
+                    第 <span id="current-level-num">一</span> 關
+                </span>
+                <span id="question-index" class="text-xs text-stone-500 font-bold">進度： 1 / 5</span>
+            </div>
+            
+            <div class="text-center mb-6">
+                <h2 id="level-title" class="text-2xl md:text-3xl font-black font-classical text-cinnabar tracking-widest mb-2">語境拼字大考驗</h2>
+                <p id="level-desc" class="text-sm text-stone-600">請將被打亂的字母按正確順序拼入句中空格！</p>
+                <div class="mt-2 text-xs font-bold bg-stone-100 text-stone-700 py-1.5 px-4 rounded-lg inline-block border border-stone-200" id="level-hint">
+                    提示文字
+                </div>
+            </div>
+
+            <!-- 時間條 -->
+            <div class="w-full bg-stone-100 h-2 rounded-full mb-6 overflow-hidden border border-stone-200">
+                <div id="question-timer-bar" class="bg-emerald-600 h-full w-full transition-all duration-100 ease-linear"></div>
+            </div>
+
+            <!-- 遊戲互動區 (動態生成) -->
+            <div id="game-playground" class="flex-grow flex flex-col items-center justify-center min-h-[250px]">
+                <!-- 內容會由 JS 替換 -->
+            </div>
+        </div>
+
+        <!-- 底部工具列 -->
+        <div class="mt-4 flex justify-between items-center">
+            <button onclick="toggleSound()" id="sound-btn" class="bg-white border border-stone-300 p-3 rounded-full shadow-sm hover:bg-stone-50 transition">
+                <span id="sound-icon" class="text-xl">🔊</span>
+            </button>
+            <button onclick="openDictionary()" class="bg-stone-800 text-white font-classical font-bold text-sm px-6 py-3 rounded-full shadow-md hover:bg-stone-700 transition flex items-center gap-2">
+                <span>📖</span> 智慧書閣
+            </button>
+        </div>
+    </div>
+
+    <!-- 結算畫面與證書 -->
+    <div id="screen-result" class="hidden flex-grow flex flex-col items-center justify-center p-6 md:p-8 text-center bg-[#FAF8F5]">
+        <div class="w-full max-w-md border-4 border-double border-stone-900 p-6 md:p-8 bg-white relative shadow-md">
+            <div class="absolute -top-3 left-1/2 -translate-x-1/2 bg-cinnabar text-parchment px-4 py-0.5 text-xs tracking-widest font-classical">英文榮譽榜</div>
+            
+            <h2 class="text-3xl font-classical font-black text-stone-900 tracking-widest mb-6">英文大考驗證書</h2>
+            
+            <p class="text-stone-700 text-base leading-relaxed text-left mb-6 indent-8 font-classical">
+                恭喜這位熱愛學習的英文小達人！在本次「墨香英文單字大冒險」六大語境極速挑戰中，表現卓異，成功掌握了各種情境下的核心英文單字，特頒此狀，以茲鼓勵！
+            </p>
+
+            <div class="border-y border-stone-200 py-4 my-4 flex justify-around">
+                <div>
+                    <span class="text-xs text-stone-500 block">榮譽封號</span>
+                    <span id="result-rank" class="text-xl font-black text-cinnabar font-classical">英文大狀元</span>
+                </div>
+                <div>
+                    <span class="text-xs text-stone-500 block">終極積分</span>
+                    <span id="result-score" class="text-2xl font-black text-stone-900">0</span>
+                </div>
+                <div>
+                    <span class="text-xs text-stone-500 block">闖關耗時</span>
+                    <span id="result-time" class="text-xl font-bold font-mono text-stone-800">00:00</span>
+                </div>
+            </div>
+
+            <p class="text-xs text-stone-400 mt-4 text-right">墨香雙語挑戰組委會 敬上</p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-4 mt-8 w-full max-w-md">
+            <button onclick="restartGame()" class="flex-1 btn-classical py-3 rounded-lg font-bold">重新挑戰</button>
+            <button onclick="downloadCertificate()" class="flex-1 btn-classical-red py-3 rounded-lg font-bold flex items-center justify-center gap-2">
+                <span>💾</span> 儲存我的證書
+            </button>
+        </div>
+    </div>
+
+    <!-- 失敗畫面 -->
+    <div id="screen-fail" class="hidden flex-grow flex flex-col items-center justify-center p-6 text-center">
+        <div class="text-6xl mb-4">💔</div>
+        <h2 class="text-3xl font-black font-classical text-stone-900 mb-2">氣血耗盡，挑戰失敗</h2>
+        <p class="text-stone-600 mb-8 max-w-sm">別氣餒！英文語感的培養需要時間與反覆練習，休息一下再來挑戰吧！</p>
+        <button onclick="retryCurrentLevel()" class="btn-classical py-3 px-10 rounded-full font-bold">
+            重新挑戰本關
+        </button>
+    </div>
+
+    <!-- 提示彈跳窗 Modal -->
+    <div id="modal-alert" class="hidden fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-2xl overflow-hidden shadow-2xl transform transition-all border-2 border-stone-800">
+            <div class="p-6 text-center">
+                <div id="alert-icon" class="text-5xl mb-3">✨</div>
+                <h3 id="alert-title" class="text-xl font-black font-classical text-stone-900 mb-2">標題</h3>
+                <p id="alert-msg" class="text-stone-600 text-sm leading-relaxed mb-6">訊息內容</p>
+                <button id="alert-btn" class="w-full btn-classical-red py-3 rounded-xl font-bold tracking-wider">
+                    確定
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 字典 Modal -->
+    <div id="modal-dict" class="hidden fixed inset-0 bg-stone-900/80 backdrop-blur-md z-40 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-[#FAF8F5] w-full max-w-2xl h-[80vh] rounded-2xl flex flex-col shadow-2xl overflow-hidden border-2 border-stone-800">
+            <div class="bg-stone-800 text-parchment p-4 flex justify-between items-center flex-shrink-0">
+                <h3 class="text-lg font-classical font-black tracking-widest flex items-center gap-2">
+                    <span>📖</span> 智慧書閣
+                </h3>
+                <button onclick="closeDictionary()" class="text-stone-300 hover:text-white transition w-8 h-8 flex items-center justify-center bg-stone-700 rounded-full">
+                    ✕
+                </button>
+            </div>
+            <div class="p-4 bg-white border-b border-stone-200 flex gap-2 flex-shrink-0">
+                <input type="text" id="dict-search" oninput="filterDictionary()" placeholder="搜尋英文單字或中文..." class="flex-grow bg-stone-100 border-none px-4 py-2 rounded-lg text-sm focus:ring-2 focus:ring-stone-400 outline-none">
+                <select id="dict-filter" onchange="filterDictionary()" class="bg-stone-100 border-none px-3 py-2 rounded-lg text-sm outline-none font-bold text-stone-700 cursor-pointer">
+                    <option value="all">全等級</option>
+                    <option value="1">第一關</option>
+                    <option value="2">第二關</option>
+                    <option value="3">第三關</option>
+                    <option value="4">第四關</option>
+                    <option value="5">第五關</option>
+                    <option value="6">第六關</option>
+                </select>
+            </div>
+            <div id="dict-list" class="flex-grow overflow-y-auto p-4 space-y-3 bg-[#FAF8F5]">
+                <!-- 字典內容由 JS 生成 -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let synth = null;
+        let isMuted = false;
+
+        function initAudio() {
+            if (!synth) {
+                synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: "sine" },
+                    envelope: { attack: 0.005, decay: 0.4, sustain: 0.1, release: 0.8 }
+                }).toDestination();
+                synth.volume.value = -6;
+            }
+        }
+
+        function playSound(type) {
+            if (isMuted) return;
+            initAudio();
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                const now = Tone.now();
+                if (type === 'correct') {
+                    synth.triggerAttackRelease("G5", "8n", now);
+                    synth.triggerAttackRelease("C6", "8n", now + 0.1);
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease("Db3", "4n", now);
+                    synth.triggerAttackRelease("C3", "4n", now + 0.05);
+                } else if (type === 'tick') {
+                    synth.triggerAttackRelease("G4", "32n", now);
+                } else if (type === 'level-up') {
+                    const notes = ["C4", "D4", "G4", "A4", "C5", "D5"];
+                    notes.forEach((note, i) => synth.triggerAttackRelease(note, "8n", now + i * 0.1));
+                } else if (type === 'click') {
+                    synth.triggerAttackRelease("A4", "16n", now);
+                } else if (type === 'fail') {
+                    synth.triggerAttackRelease("F3", "2n", now);
+                    synth.triggerAttackRelease("D3", "2n", now + 0.2);
+                }
+            } catch (e) { console.log("Audio play error", e); }
+        }
+
+        function toggleSound() {
+            isMuted = !isMuted;
+            const btn = document.getElementById('sound-btn');
+            const icon = document.getElementById('sound-icon');
+            if (isMuted) {
+                icon.textContent = "🔇"; btn.classList.add('opacity-50');
+            } else {
+                icon.textContent = "🔊"; btn.classList.remove('opacity-50');
+                initAudio(); playSound('click');
+            }
+        }
+
+        // 英文單字題庫
+        const WORD_DATABASE = {
+            1: [
+                { word: "APPLE", def: "蘋果", sentence: "An ___ a day keeps the doctor away.", options: ["A", "P", "P", "L", "E"] },
+                { word: "WATER", def: "水", sentence: "We need to drink plenty of ___ every day.", options: ["W", "A", "T", "E", "R"] },
+                { word: "SMILE", def: "微笑", sentence: "She always greets me with a warm ___.", options: ["S", "M", "I", "L", "E"] },
+                { word: "BRAVE", def: "勇敢的", sentence: "The ___ firefighter saved the kitten.", options: ["B", "R", "A", "V", "E"] },
+                { word: "SMART", def: "聰明的", sentence: "He is a very ___ student.", options: ["S", "M", "A", "R", "T"] }
+            ],
+            2: [
+                { word: "Beautiful", def: "美麗的", sentence: "Look at that ___ sunset!", options: ["Beautiful", "Dangerous", "Ugly", "Angry"] },
+                { word: "Delicious", def: "美味的", sentence: "This cake is so ___!", options: ["Boring", "Delicious", "Scary", "Fast"] },
+                { word: "Important", def: "重要的", sentence: "It is ___ to drink enough water.", options: ["Silly", "Important", "Lazy", "Weak"] },
+                { word: "Careful", def: "小心的", sentence: "Please be ___ when crossing the street.", options: ["Careful", "Quick", "Sleepy", "Loud"] },
+                { word: "Friendly", def: "友善的", sentence: "Our new neighbor is very ___.", options: ["Angry", "Rude", "Friendly", "Cold"] }
+            ],
+            3: [
+                { word: "Friend", def: "朋友", example: "Someone you like and trust." },
+                { word: "Family", def: "家人", example: "Parents and children." },
+                { word: "School", def: "學校", example: "A place for learning." },
+                { word: "Book", def: "書本", example: "Pages with words to read." },
+                { word: "Music", def: "音樂", example: "Sounds that are nice to hear." }
+            ],
+            4: [
+                { word: "Confident", pinyin: "自信的", def: "對自己有信心", question: "下列哪一個情況，最適合用「Confident」來形容？", options: [
+                    "小明在台上演講時，聲音宏亮且毫不緊張",
+                    "小華因為考試考不好，低著頭不說話",
+                    "妹妹看到一隻小狗，嚇得躲在媽媽身後",
+                    "哥哥忘記帶鑰匙，在門口急得滿頭大汗"
+                ], answerIdx: 0 },
+                { word: "Generous", pinyin: "慷慨的", def: "樂於分享", question: "請選出「Generous」運用最恰當的情境：", options: [
+                    "小美把自己最喜歡的點心分給全班同學吃",
+                    "弟弟把玩具藏起來，不讓任何人碰",
+                    "他總是在別人生氣時火上加油",
+                    "她每天早上都起得很晚，經常遲到"
+                ], answerIdx: 0 },
+                { word: "Curious", pinyin: "好奇的", def: "對事物充滿興趣，想了解", question: "「小貓對著鏡子裡的自己看了半天，還用爪子碰了碰。」這個動作可以用哪個單字形容？", options: ["Angry", "Curious", "Sleepy", "Bored"], answerIdx: 1 },
+                { word: "Patient", pinyin: "有耐心的", def: "能忍耐等待，不急躁", question: "「老師花了一個小時，慢慢教小明解開這道困難的數學題。」這顯示老師非常：", options: ["Patient", "Quick", "Nervous", "Rude"], answerIdx: 0 },
+                { word: "Honest", pinyin: "誠實的", def: "不說謊，說真話", question: "「打破花瓶後，小剛主動向媽媽承認是自己不小心弄壞的。」小剛的行為是：", options: ["Honest", "Lazy", "Selfish", "Quiet"], answerIdx: 0 }
+            ],
+            5: [
+                { word: "Surprised", def: "感到驚訝的", scenario: "今天是小美的生日。當她推開家門時，所有的好朋友突然跳出來大喊「生日快樂！」，並拿出一個巨大的蛋糕。小美事前完全不知道這個計畫，她感到非常...", choices: ["Bored", "Angry", "Surprised", "Tired"] },
+                { word: "Excited", def: "興奮的", scenario: "明天就是期待已久的校外教學了！我們要去遊樂園玩一整天。小明晚上躺在床上，翻來覆去就是睡不著，心裡一直想著明天要先玩雲霄飛車還是海盜船...", choices: ["Excited", "Sad", "Calm", "Disappointed"] },
+                { word: "Nervous", def: "緊張的", scenario: "再過五分鐘就要輪到小華上台參加英文朗讀比賽了。他的手心一直冒汗，心臟撲通撲通地狂跳，深怕自己會忘詞...", choices: ["Relaxed", "Confident", "Nervous", "Proud"] },
+                { word: "Exhausted", def: "筋疲力盡的", scenario: "在跑完三千公尺馬拉松後，大衛全身是汗，雙腿發軟，連一句話都說不出來，只想立刻躺在草地上休息...", choices: ["Energetic", "Exhausted", "Hungry", "Thirsty"] },
+                { word: "Proud", def: "驕傲的、自豪的", scenario: "經過半年的刻苦練習，我們學校的籃球隊終於在全國大賽中拿下了冠軍！教練看著台上領獎的隊員們，眼眶泛著淚光，覺得非常...", choices: ["Embarrassed", "Jealous", "Proud", "Confused"] }
+            ],
+            6: [
+                { word: "Success", def: "成功", sentence: "成功", options: ["Success", "Failure", "Mistake", "Problem"], answer: "Success" },
+                { word: "Challenge", def: "挑戰", sentence: "挑戰", options: ["Comfort", "Challenge", "Safety", "Routine"], answer: "Challenge" },
+                { word: "Knowledge", def: "知識", sentence: "知識", options: ["Ignorance", "Knowledge", "Doubt", "Fear"], answer: "Knowledge" },
+                { word: "Courage", def: "勇氣", sentence: "勇氣", options: ["Courage", "Cowardice", "Panic", "Weakness"], answer: "Courage" },
+                { word: "Adventure", def: "冒險", sentence: "冒險", options: ["Boredom", "Adventure", "Silence", "Sleep"], answer: "Adventure" }
+            ]
+        };
+
+        let currentLevel = 1;
+        let currentQuestionIdx = 0;
+        let score = 0;
+        let health = 5;
+        let timeElapsed = 0;
+        let timerInterval = null;
+        let questionTimerInterval = null;
+        let questionTimeRemaining = 20;
+        let questionTimeMax = 20;
+
+        function formatTime(seconds) {
+            const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+            const s = (seconds % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timeElapsed = 0;
+            document.getElementById('game-timer').textContent = "00:00";
+            timerInterval = setInterval(() => {
+                timeElapsed++;
+                document.getElementById('game-timer').textContent = formatTime(timeElapsed);
+            }, 1000);
+        }
+
+        function startGame() {
+            initAudio(); playSound('level-up');
+            
+            document.getElementById('screen-start').classList.add('hidden');
+            document.getElementById('screen-result').classList.add('hidden');
+            document.getElementById('screen-fail').classList.add('hidden');
+            document.getElementById('screen-game').classList.remove('hidden');
+            
+            currentLevel = 1; currentQuestionIdx = 0; score = 0; health = 5;
+            document.getElementById('game-score').textContent = score;
+            
+            updateHealthUI(); startTimer(); loadLevel();
+        }
+
+        function endGame() {
+            stopQuestionTimer(); clearInterval(timerInterval); playSound('level-up');
+            
+            document.getElementById('screen-game').classList.add('hidden');
+            document.getElementById('screen-result').classList.remove('hidden');
+
+            document.getElementById('result-score').textContent = score;
+            document.getElementById('result-time').textContent = formatTime(timeElapsed);
+
+            let rank = "英文小新手";
+            if (score >= 120) rank = "英文單字大神";
+            else if (score >= 90) rank = "雙語大狀元";
+            else if (score >= 60) rank = "語感達人";
+            else if (score >= 30) rank = "單字小天才";
+
+            document.getElementById('result-rank').textContent = rank;
+        }
+
+        function restartGame() { playSound('click'); startGame(); }
+
+        function downloadCertificate() {
+            playSound('click');
+            const rank = document.getElementById('result-rank').textContent;
+            const finalScore = score;
+            const finalTime = document.getElementById('game-timer').textContent;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 800; canvas.height = 600;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = "#F6F1E5"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = "#1C1C1C"; ctx.lineWidth = 12; ctx.strokeRect(15, 15, canvas.width - 30, canvas.height - 30);
+            ctx.lineWidth = 2; ctx.strokeStyle = "#C9372E"; ctx.strokeRect(30, 30, canvas.width - 60, canvas.height - 60);
+
+            ctx.fillStyle = "rgba(28, 28, 28, 0.04)"; ctx.beginPath();
+            ctx.arc(150, 150, 90, 0, Math.PI * 2); ctx.arc(680, 480, 130, 0, Math.PI * 2); ctx.fill();
+
+            ctx.fillStyle = "#1C1C1C"; ctx.font = "bold 44px 'Noto Serif TC', 'SimSun', serif";
+            ctx.textAlign = "center"; ctx.fillText("英 文 大 考 驗 證 書", canvas.width / 2, 110);
+
+            ctx.strokeStyle = "#C9372E"; ctx.lineWidth = 3; ctx.strokeRect(canvas.width / 2 - 50, 140, 100, 40);
+            ctx.fillStyle = "#C9372E"; ctx.font = "16px 'Noto Serif TC', serif";
+            ctx.fillText("雙語學堂印", canvas.width / 2, 165);
+
+            ctx.fillStyle = "#2C2C2C"; ctx.font = "20px 'Noto Serif TC', serif"; ctx.textAlign = "left";
+            const textLines = [
+                "恭喜這位熱愛學習的英文小達人！",
+                "在本次「墨香英文單字大冒險」六大語境極速大挑戰中，表現卓異，",
+                "成功掌握了各種情境下的核心英文單字，",
+                "靈活運用於句子與短文中。特頒此狀，以茲鼓勵其聰明與智慧！"
+            ];
+            let startY = 240;
+            textLines.forEach(line => { ctx.fillText(line, 90, startY); startY += 40; });
+
+            ctx.fillStyle = "#C9372E"; ctx.font = "bold 28px 'Noto Serif TC', serif"; ctx.fillText(`榮譽稱號： ${rank}`, 90, 410);
+            ctx.fillStyle = "#1C1C1C"; ctx.font = "18px 'Noto Serif TC', serif";
+            ctx.fillText(`終極積分： ${finalScore} 分`, 90, 460);
+            ctx.fillText(`闖關耗時： ${finalTime}`, 90, 500);
+
+            ctx.textAlign = "right"; ctx.fillStyle = "#888888"; ctx.font = "14px 'Noto Serif TC', serif";
+            ctx.fillText("墨香雙語挑戰組委會  謹啟", canvas.width - 90, 525);
+            ctx.fillText("二零二六 歲次丙午 撰", canvas.width - 90, 550);
+
+            try {
+                const link = document.createElement('a');
+                link.download = `墨香英文證書-${rank}.png`;
+                link.href = canvas.toDataURL("image/png"); link.click();
+            } catch (err) { console.error("下載失敗: ", err); }
+        }
+
+        function updateHealthUI() {
+            const heartsContainer = document.getElementById('health-hearts');
+            let heartsHtml = '';
+            for (let i = 0; i < 5; i++) heartsHtml += (i < health) ? '❤️' : '🖤';
+            heartsContainer.innerHTML = heartsHtml;
+        }
+
+        function loseHealth() {
+            health--; updateHealthUI(); playSound('wrong');
+            const panel = document.getElementById('game-panel');
+            panel.classList.add('animate-shake'); document.body.classList.add('urgent-pulse');
+            setTimeout(() => { panel.classList.remove('animate-shake'); document.body.classList.remove('urgent-pulse'); }, 500);
+            if (health <= 0) gameOver();
+        }
+
+        function gameOver() {
+            stopQuestionTimer(); clearInterval(timerInterval); playSound('fail');
+            document.getElementById('screen-game').classList.add('hidden');
+            document.getElementById('screen-fail').classList.remove('hidden');
+        }
+
+        function retryCurrentLevel() {
+            health = 5; updateHealthUI(); currentQuestionIdx = 0;
+            document.getElementById('screen-fail').classList.add('hidden');
+            document.getElementById('screen-game').classList.remove('hidden');
+            startTimer(); loadLevel();
+        }
+
+        function startQuestionTimer(seconds) {
+            stopQuestionTimer(); questionTimeMax = seconds; questionTimeRemaining = seconds;
+            const bar = document.getElementById('question-timer-bar');
+            bar.style.width = '100%'; bar.className = "bg-emerald-600 h-full w-full transition-all duration-100 ease-linear";
+            
+            questionTimerInterval = setInterval(() => {
+                questionTimeRemaining -= 0.1;
+                const percentage = (questionTimeRemaining / questionTimeMax) * 100;
+                bar.style.width = `${percentage}%`;
+                
+                if (percentage <= 30 && percentage > 15) bar.className = "bg-amber-500 h-full w-full transition-all duration-100 ease-linear";
+                else if (percentage <= 15) {
+                    bar.className = "bg-cinnabar h-full w-full transition-all duration-100 ease-linear animate-pulse";
+                    if (Math.abs((questionTimeRemaining * 10) % 10) < 0.1) playSound('tick');
+                }
+                if (questionTimeRemaining <= 0) { stopQuestionTimer(); handleTimeOut(); }
+            }, 100);
+        }
+
+        function stopQuestionTimer() { if (questionTimerInterval) { clearInterval(questionTimerInterval); questionTimerInterval = null; } }
+
+        function handleTimeOut() {
+            loseHealth(); addScore(-10);
+            if (health > 0) showAlert("⏳", "時間到了！", "這題答題超時，失去 1 點氣血，並且被倒扣 10 積分！下題快一點喔！", "進入下一題", nextQuestion);
+        }
+
+        function showAlert(icon, title, msg, btnText = "確定", callback = null) {
+            document.getElementById('alert-icon').textContent = icon;
+            document.getElementById('alert-title').textContent = title;
+            document.getElementById('alert-msg').textContent = msg;
+            const btnEl = document.getElementById('alert-btn');
+            btnEl.textContent = btnText;
+            
+            const modal = document.getElementById('modal-alert');
+            modal.classList.remove('hidden');
+            btnEl.onclick = function() { modal.classList.add('hidden'); if (callback) callback(); };
+        }
+
+        function closeAlert() { document.getElementById('modal-alert').classList.add('hidden'); }
+
+        function addScore(points) {
+            score = Math.max(0, score + points);
+            document.getElementById('game-score').textContent = score;
+            const effectEl = document.getElementById('score-effect');
+            effectEl.textContent = points >= 0 ? `+${points}` : `${points}`;
+            effectEl.className = "absolute -top-4 left-1/2 -translate-x-1/2 text-xs font-black pointer-events-none transition-none " + (points >= 0 ? 'text-emerald-600' : 'text-cinnabar');
+            effectEl.offsetHeight; // force reflow
+            effectEl.className = "absolute -top-12 left-1/2 -translate-x-1/2 text-xs font-black pointer-events-none opacity-0 transition-all duration-700 ease-out " + (points >= 0 ? "text-emerald-600" : "text-cinnabar");
+        }
+
+        function numberToChinese(num) { return ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"][num] || num; }
+
+        function openDictionary() {
+            playSound('click'); const modal = document.getElementById('modal-dict');
+            modal.classList.remove('hidden'); setTimeout(() => modal.classList.remove('opacity-0'), 50); renderDictionary();
+        }
+
+        function closeDictionary() {
+            playSound('click'); const modal = document.getElementById('modal-dict');
+            modal.classList.add('opacity-0'); setTimeout(() => modal.classList.add('hidden'), 300);
+        }
+
+        function renderDictionary() {
+            const listContainer = document.getElementById('dict-list');
+            const searchVal = document.getElementById('dict-search').value.toLowerCase();
+            const filterVal = document.getElementById('dict-filter').value;
+            let html = '';
+            
+            Object.keys(WORD_DATABASE).forEach(lvl => {
+                if (filterVal !== 'all' && filterVal !== lvl) return;
+                WORD_DATABASE[lvl].forEach(item => {
+                    if (searchVal && !item.word.toLowerCase().includes(searchVal) && !item.def.includes(searchVal)) return;
+                    html += `
+                        <div class="bg-white p-4 rounded-xl border border-stone-300 shadow-sm relative overflow-hidden text-left">
+                            <div class="absolute top-0 right-0 bg-stone-100 text-stone-500 text-[10px] px-2 py-0.5 rounded-bl">第 ${numberToChinese(lvl)} 關</div>
+                            <h4 class="text-lg font-black font-modern text-cinnabar flex items-baseline gap-2">${item.word}</h4>
+                            <p class="text-xs text-stone-700 font-semibold mt-1 bg-stone-50 p-1.5 rounded font-classical"><span class="text-stone-400">意思：</span>${item.def}</p>
+                        </div>
+                    `;
+                });
+            });
+            if (html === '') html = `<p class="text-center text-stone-400 text-sm py-8 font-classical">智慧書閣中找不到這單字...</p>`;
+            listContainer.innerHTML = html;
+        }
+
+        function filterDictionary() { renderDictionary(); }
+
+        function loadLevel() {
+            document.getElementById('current-level-num').textContent = numberToChinese(currentLevel);
+            document.getElementById('question-index').textContent = `進度： ${currentQuestionIdx + 1} / ${WORD_DATABASE[currentLevel].length}`;
+            switch(currentLevel) {
+                case 1: setupLevel1(); break;
+                case 2: setupLevel2(); break;
+                case 3: setupLevel3(); break;
+                case 4: setupLevel4(); break;
+                case 5: setupLevel5(); break;
+                case 6: setupLevel6(); break;
+            }
+        }
+
+        function nextQuestion() {
+            currentQuestionIdx++;
+            if (currentQuestionIdx >= WORD_DATABASE[currentLevel].length) {
+                playSound('level-up');
+                showAlert("🏆", "恭喜過關！", `順利大破第 ${numberToChinese(currentLevel)} 關！即將挑戰更精彩的下一關！`, "高歌猛進", () => {
+                    currentLevel++; currentQuestionIdx = 0;
+                    if (currentLevel > 6) endGame(); else loadLevel();
+                });
+            } else loadLevel();
+        }
+
+        // --- LEVEL 1: Anagram ---
+        let l1Answer = []; let l1TargetWord = "";
+        function setupLevel1() {
+            const data = WORD_DATABASE[1][currentQuestionIdx]; l1TargetWord = data.word; l1Answer = [];
+            document.getElementById('level-title').textContent = "語境拼字大考驗";
+            document.getElementById('level-desc').textContent = "【第一關】請將被打亂的字母按正確順序拼入句中空格（限時 20 秒）！";
+            document.getElementById('level-hint').textContent = `釋義：${data.def}`;
+            
+            const shuffled = [...data.options].sort(() => Math.random() - 0.5);
+            const container = document.getElementById('game-playground');
+            container.innerHTML = `
+                <div class="flex flex-col items-center space-y-6 w-full max-w-lg">
+                    <div class="border-2 border-stone-800 bg-parchment p-5 rounded-xl shadow-inner text-center w-full">
+                        <p class="text-base md:text-lg font-modern font-bold text-stone-800 leading-relaxed">「${data.sentence.replace("___", "［ 🔍 待拼湊 ］")}」</p>
+                    </div>
+                    <div class="flex justify-center space-x-2">
+                        ${data.options.map((_, i) => `<div id="l1-slot-${i}" class="w-12 h-12 border-2 border-dashed border-stone-400 rounded-lg flex items-center justify-center text-xl font-black text-stone-800 bg-stone-50/50"></div>`).join('')}
+                    </div>
+                    <div class="flex justify-center space-x-2">
+                        ${shuffled.map((char) => `<button onclick="clickLevel1Char(this, '${char}')" class="wood-tile w-10 h-12 flex items-center justify-center text-lg font-black text-stone-800 font-modern">${char}</button>`).join('')}
+                    </div>
+                    <button onclick="resetLevel1()" class="text-xs text-stone-500 hover:text-cinnabar transition underline">清除目前拼字</button>
+                </div>
+            `;
+            startQuestionTimer(20);
+        }
+
+        function clickLevel1Char(btn, char) {
+            if (l1Answer.length >= l1TargetWord.length || btn.disabled) return;
+            playSound('click'); btn.disabled = true; btn.classList.add('opacity-30');
+            l1Answer.push({ char, element: btn });
+            const slot = document.getElementById(`l1-slot-${l1Answer.length - 1}`);
+            slot.textContent = char; slot.className = "w-12 h-12 border-2 rounded-lg flex items-center justify-center text-xl font-black text-stone-800 bg-white border-solid border-stone-800";
+            
+            if (l1Answer.length === l1TargetWord.length) {
+                stopQuestionTimer();
+                setTimeout(() => {
+                    if (l1Answer.map(i => i.char).join('') === l1TargetWord) {
+                        playSound('correct'); addScore(10);
+                        showAlert("🎉", "太厲害了！", `成功填補句子！獲得 10 積分！`, "下一題", nextQuestion);
+                    } else {
+                        loseHealth(); addScore(-5);
+                        if (health > 0) showAlert("❌", "字母順序不對喔", "拼法不對，扣除 5 積分，再試一次吧！", "重試", resetLevel1);
+                    }
+                }, 300);
+            }
+        }
+        function resetLevel1() { playSound('click'); l1Answer = []; setupLevel1(); }
+
+        // --- LEVEL 2: Fill in the Blanks ---
+        function setupLevel2() {
+            const data = WORD_DATABASE[2][currentQuestionIdx];
+            document.getElementById('level-title').textContent = "句意填空應用術";
+            document.getElementById('level-desc').textContent = "【第二關】請選出最合適的單字填入句子中（限時 15 秒）！";
+            document.getElementById('level-hint').textContent = `提示：${data.def}`;
+            
+            document.getElementById('game-playground').innerHTML = `
+                <div class="flex flex-col items-center space-y-6 w-full max-w-lg">
+                    <div class="border-2 border-stone-800 bg-parchment p-6 rounded-xl shadow-inner text-center w-full">
+                        <p class="text-lg md:text-xl font-modern font-bold leading-relaxed text-stone-900">「${data.sentence}」</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 w-full">
+                        ${data.options.map(choice => `<button onclick="checkLevel2('${choice}', '${data.word}')" class="btn-classical py-3.5 text-base font-bold font-modern rounded-xl">${choice}</button>`).join('')}
+                    </div>
+                </div>
+            `;
+            startQuestionTimer(15);
+        }
+
+        function checkLevel2(selected, correct) {
+            stopQuestionTimer();
+            if (selected === correct) {
+                playSound('correct'); addScore(15); showAlert("✨", "答對了！", `情境用「${correct}」最合適！獲得 15 積分。`, "下一題", nextQuestion);
+            } else {
+                loseHealth(); addScore(-8);
+                if (health > 0) showAlert("❌", "語意不對喔", `「${selected}」無法融入句子，扣 8 積分。`, "重試", () => startQuestionTimer(15));
+            }
+        }
+
+        // --- LEVEL 3: Matching ---
+        let l3SelectedWord = null, l3SelectedDef = null, l3Matches = {};
+        function setupLevel3() {
+            document.getElementById('level-title').textContent = "限時義理連連看";
+            document.getElementById('level-desc').textContent = "【第三關】將左側單字與右側解釋連線（全關限時 35 秒）！";
+            document.getElementById('level-hint').textContent = "五個單字全部配對方能通關！";
+            document.getElementById('question-index').textContent = "全關挑戰中";
+
+            const words = WORD_DATABASE[3];
+            const indexedWords = words.map((item, idx) => ({ word: item.word, idx })).sort(() => Math.random() - 0.5);
+            const indexedDefs = words.map((item, idx) => ({ def: item.def, idx })).sort(() => Math.random() - 0.5);
+            l3Matches = {}; l3SelectedWord = null; l3SelectedDef = null;
+
+            document.getElementById('game-playground').innerHTML = `
+                <div class="w-full flex flex-col md:flex-row gap-6 justify-between items-stretch">
+                    <div class="flex-1 flex flex-col gap-3">
+                        <h4 class="text-sm font-bold text-stone-500 border-b pb-1">單字</h4>
+                        ${indexedWords.map(item => `<button id="l3-word-${item.idx}" onclick="clickL3Word(${item.idx})" class="w-full text-left p-3 bg-white border-2 border-stone-200 rounded-lg font-bold font-modern flex justify-between text-sm"><span>${item.word}</span><span id="l3-word-status-${item.idx}" class="text-xs text-stone-300">未連</span></button>`).join('')}
+                    </div>
+                    <div class="flex-1 flex flex-col gap-3">
+                        <h4 class="text-sm font-bold text-stone-500 border-b pb-1">意思</h4>
+                        ${indexedDefs.map(item => `<button id="l3-def-${item.idx}" onclick="clickL3Def(${item.idx})" class="w-full text-left p-2.5 bg-white border-2 border-stone-200 rounded-lg text-xs font-classical font-bold flex items-center min-h-[50px]">${item.def}</button>`).join('')}
+                    </div>
+                </div>
+            `;
+            startQuestionTimer(35);
+        }
+
+        function clickL3Word(idx) {
+            if (l3Matches[idx] !== undefined) return; playSound('click');
+            if (l3SelectedWord !== null) document.getElementById(`l3-word-${l3SelectedWord}`).classList.remove('border-cinnabar', 'bg-cinnabar/5', 'text-cinnabar');
+            l3SelectedWord = idx; document.getElementById(`l3-word-${idx}`).classList.add('border-cinnabar', 'bg-cinnabar/5', 'text-cinnabar');
+            checkL3Match();
+        }
+        function clickL3Def(idx) {
+            if (Object.values(l3Matches).includes(idx)) return; playSound('click');
+            if (l3SelectedDef !== null) document.getElementById(`l3-def-${l3SelectedDef}`).classList.remove('border-jade', 'bg-jade/5', 'text-jade');
+            l3SelectedDef = idx; document.getElementById(`l3-def-${idx}`).classList.add('border-jade', 'bg-jade/5', 'text-jade');
+            checkL3Match();
+        }
+        function checkL3Match() {
+            if (l3SelectedWord !== null && l3SelectedDef !== null) {
+                if (l3SelectedWord === l3SelectedDef) {
+                    playSound('correct'); l3Matches[l3SelectedWord] = l3SelectedDef; addScore(10);
+                    document.getElementById(`l3-word-${l3SelectedWord}`).className = "w-full p-3 bg-jade text-white border-2 border-jade rounded-lg font-bold font-modern flex justify-between text-sm animate-pulse";
+                    document.getElementById(`l3-def-${l3SelectedDef}`).className = "w-full p-2.5 bg-jade text-white border-2 border-jade rounded-lg text-xs min-h-[50px] flex items-center";
+                    document.getElementById(`l3-word-status-${l3SelectedWord}`).textContent = "已連 ✓";
+                } else {
+                    playSound('wrong'); addScore(-5); questionTimeRemaining = Math.max(0, questionTimeRemaining - 5);
+                    const w = l3SelectedWord, d = l3SelectedDef;
+                    document.getElementById(`l3-word-${w}`).classList.add('border-red-500'); document.getElementById(`l3-def-${d}`).classList.add('border-red-500');
+                    setTimeout(() => {
+                        document.getElementById(`l3-word-${w}`).classList.remove('border-red-500', 'border-cinnabar', 'bg-cinnabar/5', 'text-cinnabar');
+                        document.getElementById(`l3-def-${d}`).classList.remove('border-red-500', 'border-jade', 'bg-jade/5', 'text-jade');
+                    }, 400);
+                }
+                l3SelectedWord = null; l3SelectedDef = null;
+                if (Object.keys(l3Matches).length === 5) {
+                    stopQuestionTimer();
+                    setTimeout(() => { playSound('level-up'); showAlert("🏆", "全部答對！", "完美配對！獲得 30 額外積分！", "進入下一關", () => { currentLevel = 4; currentQuestionIdx = 0; loadLevel(); }); }, 400);
+                }
+            }
+        }
+
+        // --- LEVEL 4: Scenario ---
+        function setupLevel4() {
+            const data = WORD_DATABASE[4][currentQuestionIdx];
+            document.getElementById('level-title').textContent = "語境深度辨析戰";
+            document.getElementById('level-desc').textContent = "【第四關】精準辨析單字意思，找出最正確的場景（限時 20 秒）！";
+            document.getElementById('level-hint').textContent = `單字：${data.word} - ${data.def}`;
+            
+            document.getElementById('game-playground').innerHTML = `
+                <div class="flex flex-col items-center space-y-4 w-full">
+                    <div class="bg-stone-50 border border-stone-300 p-4 rounded-xl w-full text-center">
+                        <h4 class="text-base md:text-lg font-black text-stone-900 font-classical">${data.question}</h4>
+                    </div>
+                    <div class="flex flex-col gap-3 w-full max-w-xl">
+                        ${data.options.map((opt, idx) => `<button onclick="checkLevel4(${idx}, ${data.answerIdx})" class="text-left p-3.5 bg-white border border-stone-300 hover:border-stone-900 rounded-xl flex items-start gap-3"><span class="bg-stone-200 text-stone-700 font-bold px-2 py-0.5 rounded text-xs">${String.fromCharCode(65 + idx)}</span><span class="text-sm">${opt}</span></button>`).join('')}
+                    </div>
+                </div>
+            `;
+            startQuestionTimer(20);
+        }
+        function checkLevel4(selected, correct) {
+            stopQuestionTimer();
+            if (selected === correct) { playSound('correct'); addScore(20); showAlert("👁️", "答對了！", "完美掌握應用情境！得 20 積分！", "下一題", nextQuestion); }
+            else { loseHealth(); addScore(-10); if (health > 0) showAlert("❌", "意境不合", "場景用別的單字更好！扣 10 分。", "重試", () => startQuestionTimer(20)); }
+        }
+
+        // --- LEVEL 5: Short Story ---
+        function setupLevel5() {
+            const data = WORD_DATABASE[5][currentQuestionIdx];
+            document.getElementById('level-title').textContent = "校園生活情境劇";
+            document.getElementById('level-desc').textContent = "【第五關】閱讀生活小故事，選出最貼切的單字（限時 20 秒）！";
+            document.getElementById('level-hint').textContent = "動腦想想看！";
+            
+            document.getElementById('game-playground').innerHTML = `
+                <div class="flex flex-col items-center space-y-6 w-full max-w-lg">
+                    <div class="border-2 border-stone-800 bg-[#FCFAF2] p-5 rounded-xl shadow-md w-full relative text-left">
+                        <span class="absolute top-2 left-3 text-[10px] text-stone-400 font-classical font-bold">◎ 我們的日常小劇場</span>
+                        <p class="text-stone-700 text-sm md:text-base leading-relaxed mt-4 indent-8 font-classical">${data.scenario}</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3.5 w-full">
+                        ${data.choices.map(choice => `<button onclick="checkLevel5('${choice}', '${data.word}')" class="btn-classical py-3 rounded-lg font-bold font-modern">${choice}</button>`).join('')}
+                    </div>
+                </div>
+            `;
+            startQuestionTimer(20);
+        }
+        function checkLevel5(selected, correct) {
+            stopQuestionTimer();
+            if (selected === correct) { playSound('correct'); addScore(20); showAlert("✍️", "答對了！", `故事正是在形容「${correct}」！得 20 積分！`, "下一題", nextQuestion); }
+            else { loseHealth(); addScore(-10); if (health > 0) showAlert("❌", "用錯單字", "單字和故事不搭喔！扣 10 分。", "重試", () => startQuestionTimer(20)); }
+        }
+
+        // --- LEVEL 6: Speed Challenge ---
+        function setupLevel6() {
+            const data = WORD_DATABASE[6][currentQuestionIdx];
+            document.getElementById('level-title').textContent = "極速語感終極考驗";
+            document.getElementById('level-desc').textContent = "【第六關】超刺激！每題只有 8 秒，直覺選出對應單字！";
+            document.getElementById('level-hint').textContent = "專心應對！";
+            
+            document.getElementById('game-playground').innerHTML = `
+                <div class="flex flex-col items-center space-y-6 w-full max-w-lg">
+                    <div class="border-2 border-red-800 bg-red-50 p-6 rounded-xl shadow-inner text-center w-full animate-pulse">
+                        <p class="text-xl font-classical font-black text-stone-900">「${data.sentence}」</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 w-full">
+                        ${data.options.map(choice => `<button onclick="checkLevel6('${choice}', '${data.answer}')" class="btn-classical-red py-3 font-modern font-bold rounded-xl">${choice}</button>`).join('')}
+                    </div>
+                </div>
+            `;
+            startQuestionTimer(8);
+        }
+        function checkLevel6(selected, correct) {
+            stopQuestionTimer();
+            if (selected === correct) { playSound('correct'); addScore(25); showAlert("⚡", "速度超快！", `一瞬間選對了「${correct}」！得 25 積分。`, "下一題", nextQuestion); }
+            else { loseHealth(); addScore(-15); if (health > 0) showAlert("❌", "可惜答錯！", `正確是「${correct}」。扣 15 分！`, "下一題", nextQuestion); }
+        }
+    </script>
+</body>
+</html>
